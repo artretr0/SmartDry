@@ -263,4 +263,4 @@ A solução foi desenvolvida com componentes de baixo custo e ferramentas amplam
 
 **Professor:** Emmanuel Andrade
 
-**Integrantes:** [Inserir nomes dos integrantes]
+**Integrantes:** Arthur Caldas Trigueiro e Rodrigo Vilarim
