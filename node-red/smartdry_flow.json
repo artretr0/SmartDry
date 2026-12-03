@@ -1,0 +1,584 @@
+[
+    {
+        "id": "edd68ac768464ce3",
+        "type": "tab",
+        "label": "Smart-Dryer",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "36807c2b1b4a0cd9",
+        "type": "comment",
+        "z": "edd68ac768464ce3",
+        "name": "0. Broker MQTT local (Aedes, porta 1883)",
+        "info": "",
+        "x": 420,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "bf373ba7ae878a5b",
+        "type": "aedes broker",
+        "z": "edd68ac768464ce3",
+        "name": "Broker Aedes",
+        "mqtt_port": "1884",
+        "mqtt_ws_bind": "port",
+        "mqtt_ws_port": "",
+        "mqtt_ws_path": "",
+        "cert": "",
+        "key": "",
+        "ca": "",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "persistence_bind": "memory",
+        "dburl": "",
+        "persist_to_file": false,
+        "usetls": false,
+        "x": 340,
+        "y": 320,
+        "wires": [
+            [],
+            []
+        ]
+    },
+    {
+        "id": "5b4aaff61d3dd4a2",
+        "type": "comment",
+        "z": "edd68ac768464ce3",
+        "name": "1. Cria a tabela (roda sozinho no Deploy; pode clicar de novo)",
+        "info": "",
+        "x": 430,
+        "y": 350,
+        "wires": []
+    },
+    {
+        "id": "2f2d1a4c7d7c593c",
+        "type": "inject",
+        "z": "edd68ac768464ce3",
+        "name": "criar tabela",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.5,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 320,
+        "y": 400,
+        "wires": [
+            [
+                "5214355779248818"
+            ]
+        ]
+    },
+    {
+        "id": "5214355779248818",
+        "type": "sqlite",
+        "z": "edd68ac768464ce3",
+        "mydb": "db1",
+        "sqlquery": "fixed",
+        "sql": "CREATE TABLE IF NOT EXISTS leituras (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    data_hora TEXT DEFAULT (datetime('now','localtime')),\n    temperatura REAL,\n    umidade REAL,\n    obstrucao REAL,\n    botao INTEGER,\n    rele INTEGER,\n    pwm INTEGER,\n    alarme INTEGER\n);\n",
+        "name": "CREATE TABLE leituras",
+        "x": 580,
+        "y": 400,
+        "wires": [
+            [
+                "5224b65acad39143"
+            ]
+        ]
+    },
+    {
+        "id": "5224b65acad39143",
+        "type": "debug",
+        "z": "edd68ac768464ce3",
+        "name": "tabela",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 810,
+        "y": 390,
+        "wires": []
+    },
+    {
+        "id": "4adb40bbbfbdc5af",
+        "type": "comment",
+        "z": "edd68ac768464ce3",
+        "name": "2. Cada mensagem do ESP32 vira uma linha na tabela",
+        "info": "",
+        "x": 400,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "e23aa49f0fda5fb6",
+        "type": "mqtt in",
+        "z": "edd68ac768464ce3",
+        "name": "MQTT Smart Dry",
+        "topic": "smartdry/telemetria",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "b1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 330,
+        "y": 500,
+        "wires": [
+            [
+                "dc62526253bb02a4",
+                "6f253ebce11858cd"
+            ]
+        ]
+    },
+    {
+        "id": "dc62526253bb02a4",
+        "type": "function",
+        "z": "edd68ac768464ce3",
+        "name": "monta parametros",
+        "func": "let dados = msg.payload;\n\nif (typeof dados === \"string\") {\n    try {\n        dados = JSON.parse(dados);\n    } catch (e) {\n        node.error(\"JSON inválido\", msg);\n        return null;\n    }\n}\n\nmsg.params = [\n    Number(dados.temperatura ?? 0),\n    Number(dados.umidade ?? 0),\n    Number(dados.obstrucao ?? 0),\n    dados.botao ? 1 : 0,\n    dados.rele ? 1 : 0,\n    Number(dados.pwm ?? 0),\n    dados.alarme ? 1 : 0\n];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 570,
+        "y": 500,
+        "wires": [
+            [
+                "09d37c550c709965"
+            ]
+        ]
+    },
+    {
+        "id": "09d37c550c709965",
+        "type": "sqlite",
+        "z": "edd68ac768464ce3",
+        "mydb": "db1",
+        "sqlquery": "prepared",
+        "sql": "INSERT INTO leituras\n(temperatura, umidade, obstrucao, botao, rele, pwm, alarme)\nVALUES (?, ?, ?, ?, ?, ?, ?);",
+        "name": "INSERT leitura",
+        "x": 780,
+        "y": 500,
+        "wires": [
+            [
+                "58cfc102df1c0018"
+            ]
+        ]
+    },
+    {
+        "id": "6f253ebce11858cd",
+        "type": "debug",
+        "z": "edd68ac768464ce3",
+        "name": "recebido do ESP32",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 590,
+        "y": 550,
+        "wires": []
+    },
+    {
+        "id": "58cfc102df1c0018",
+        "type": "debug",
+        "z": "edd68ac768464ce3",
+        "name": "resultado do INSERT",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1010,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "5a81e86f1e81abac",
+        "type": "comment",
+        "z": "edd68ac768464ce3",
+        "name": "3. Consultas: clique no botao do inject e veja o resultado no debug",
+        "info": "",
+        "x": 410,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "9fe577e6d6b74c9f",
+        "type": "inject",
+        "z": "edd68ac768464ce3",
+        "name": "ultimas 10 leituras",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.5,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 320,
+        "y": 660,
+        "wires": [
+            [
+                "ee040a3233783b32"
+            ]
+        ]
+    },
+    {
+        "id": "ee040a3233783b32",
+        "type": "sqlite",
+        "z": "edd68ac768464ce3",
+        "mydb": "db1",
+        "sqlquery": "fixed",
+        "sql": "PRAGMA table_info(leituras);",
+        "name": "SELECT ultimas 10",
+        "x": 580,
+        "y": 660,
+        "wires": [
+            [
+                "f67728d734a7732d"
+            ]
+        ]
+    },
+    {
+        "id": "76afe9d1c8d5e435",
+        "type": "inject",
+        "z": "edd68ac768464ce3",
+        "name": "resumo (contagem e medias)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.5,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 340,
+        "y": 710,
+        "wires": [
+            [
+                "f80aa706818acf3a"
+            ]
+        ]
+    },
+    {
+        "id": "f80aa706818acf3a",
+        "type": "sqlite",
+        "z": "edd68ac768464ce3",
+        "mydb": "db1",
+        "sqlquery": "fixed",
+        "sql": "SELECT COUNT(*) AS total,\n  ROUND(AVG(temperatura), 1) AS temp_media,\n  ROUND(MIN(temperatura), 1) AS temp_min,\n  ROUND(MAX(temperatura), 1) AS temp_max,\n  ROUND(AVG(umidade), 1) AS umid_media\nFROM leituras",
+        "name": "SELECT resumo",
+        "x": 570,
+        "y": 710,
+        "wires": [
+            [
+                "f67728d734a7732d"
+            ]
+        ]
+    },
+    {
+        "id": "f67728d734a7732d",
+        "type": "debug",
+        "z": "edd68ac768464ce3",
+        "name": "consulta",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 810,
+        "y": 685,
+        "wires": []
+    },
+    {
+        "id": "dc4119d89639a87d",
+        "type": "comment",
+        "z": "edd68ac768464ce3",
+        "name": "4. Cuidado: apaga todas as leituras",
+        "info": "",
+        "x": 400,
+        "y": 780,
+        "wires": []
+    },
+    {
+        "id": "978b00150c360e3c",
+        "type": "inject",
+        "z": "edd68ac768464ce3",
+        "name": "limpar tabela",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.5,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 320,
+        "y": 820,
+        "wires": [
+            [
+                "c883b346d4a3e348"
+            ]
+        ]
+    },
+    {
+        "id": "c883b346d4a3e348",
+        "type": "sqlite",
+        "z": "edd68ac768464ce3",
+        "mydb": "db1",
+        "sqlquery": "fixed",
+        "sql": "DELETE FROM leituras",
+        "name": "DELETE tudo",
+        "x": 570,
+        "y": 820,
+        "wires": [
+            [
+                "f67728d734a7732d"
+            ]
+        ]
+    },
+    {
+        "id": "124cfaba4f922398",
+        "type": "inject",
+        "z": "edd68ac768464ce3",
+        "name": "Atualizar resumo",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 360,
+        "y": 920,
+        "wires": [
+            [
+                "79c758b59fdb5e23"
+            ]
+        ]
+    },
+    {
+        "id": "79c758b59fdb5e23",
+        "type": "sqlite",
+        "z": "edd68ac768464ce3",
+        "mydb": "db1",
+        "sqlquery": "fixed",
+        "sql": "SELECT\n    dispositivo,\n    COUNT(*) AS total,\n    ROUND(AVG(temperatura), 1) AS temp_media,\n    ROUND(MIN(temperatura), 1) AS temp_min,\n    ROUND(MAX(temperatura), 1) AS temp_max,\n    ROUND(AVG(umidade), 1) AS umid_media,\n    ROUND(AVG(luminosidade), 1) AS luz_media\nFROM leituras\nGROUP BY dispositivo;",
+        "name": "",
+        "x": 620,
+        "y": 920,
+        "wires": [
+            [
+                "d20f8bd62863e1a2"
+            ]
+        ]
+    },
+    {
+        "id": "d20f8bd62863e1a2",
+        "type": "ui-table",
+        "z": "edd68ac768464ce3",
+        "group": "65a1dbacabd2309b",
+        "name": "Tabela Resumo ESP32",
+        "label": "Resumo das Leituras",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "maxrows": 0,
+        "passthru": false,
+        "autocols": true,
+        "showSearch": true,
+        "deselect": true,
+        "selectionType": "none",
+        "columns": [],
+        "mobileBreakpoint": "sm",
+        "mobileBreakpointType": "defaults",
+        "action": "replace",
+        "className": "",
+        "x": 880,
+        "y": 920,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "db1",
+        "type": "sqlitedb",
+        "db": "C:\\aula\\smartdry.db",
+        "mode": "RWC"
+    },
+    {
+        "id": "b1",
+        "type": "mqtt-broker",
+        "name": "Aedes local (Node-RED)",
+        "broker": "localhost",
+        "port": "1884",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "65a1dbacabd2309b",
+        "type": "ui-group",
+        "name": "Resumo das Leituras",
+        "page": "4873044d5fef9991",
+        "width": 6,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "4873044d5fef9991",
+        "type": "ui-page",
+        "name": "Monitoramento ESP32",
+        "ui": "42b9846778157413",
+        "path": "/esp32",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "aab7516103e9af1e",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "42b9846778157413",
+        "type": "ui-base",
+        "name": "My Dashboard",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
+        "id": "aab7516103e9af1e",
+        "type": "ui-theme",
+        "name": "Default Theme",
+        "colors": {
+            "surface": "#fcfcfd",
+            "primary": "#0d74ce",
+            "bgPage": "#f9f9fb",
+            "groupBg": "#ffffff",
+            "groupOutline": "#d9d9e0"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "0669b3d6c7c306b8",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-aedes": "1.4.0",
+            "node-red-node-sqlite": "2.0.1",
+            "@flowfuse/node-red-dashboard": "1.36.0"
+        }
+    }
+]
